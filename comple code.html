@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smith & Nephew — SIOP Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy: #0a1628;
+    --navy-mid: #112240;
+    --navy-light: #1a3a5c;
+    --teal: #00b4d8;
+    --teal-dim: #0077a8;
+    --gold: #f4a261;
+    --rose: #e76f51;
+    --green: #2ec4b6;
+    --mint: #52d9cc;
+    --slate: #8892a4;
+    --white: #f0f4f8;
+    --card-bg: #112240;
+    --border: rgba(0,180,216,0.15);
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'Inter', sans-serif;
+  }
+
+  body {
+    background: var(--navy);
+    color: var(--white);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--navy-mid);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand-logo {
+    width: 38px; height: 38px;
+    background: var(--teal);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display);
+    font-size: 18px; font-weight: 800;
+    color: var(--navy);
+  }
+  .brand-name {
+    font-family: var(--font-display);
+    font-size: 17px; font-weight: 700;
+    color: var(--white);
+    letter-spacing: -0.3px;
+  }
+  .brand-sub {
+    font-size: 11px; color: var(--slate);
+    letter-spacing: 1.5px; text-transform: uppercase;
+  }
+  .header-right {
+    display: flex; gap: 10px; align-items: center;
+  }
+  .badge {
+    background: rgba(0,180,216,0.12);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 11px;
+    color: var(--teal);
+    letter-spacing: 0.5px;
+  }
+  .badge.live { background: rgba(46,196,182,0.1); border-color: rgba(46,196,182,0.3); color: var(--green); }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-right: 5px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* NAV TABS */
+  .tab-bar {
+    background: var(--navy-mid);
+    border-bottom: 1px solid var(--border);
+    padding: 0 36px;
+    display: flex; gap: 0;
+  }
+  .tab {
+    padding: 13px 22px;
+    font-size: 13px; font-weight: 500;
+    color: var(--slate);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--white); }
+  .tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+  /* MAIN */
+  main { padding: 28px 36px; max-width: 1400px; margin: 0 auto; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* KPI ROW */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .kpi-card.c1::before { background: var(--teal); }
+  .kpi-card.c2::before { background: var(--gold); }
+  .kpi-card.c3::before { background: var(--green); }
+  .kpi-card.c4::before { background: var(--rose); }
+  .kpi-label { font-size: 11px; color: var(--slate); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .kpi-value { font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--white); line-height: 1; }
+  .kpi-value span { font-size: 14px; font-weight: 400; color: var(--slate); }
+  .kpi-sub { font-size: 12px; color: var(--slate); margin-top: 8px; }
+  .kpi-delta { font-size: 12px; margin-top: 6px; }
+  .kpi-delta.up { color: var(--green); }
+  .kpi-delta.dn { color: var(--rose); }
+
+  /* GRID LAYOUTS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid-full { margin-bottom: 20px; }
+
+  /* CARDS */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+  }
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 14px; font-weight: 700;
+    color: var(--white);
+    margin-bottom: 4px;
+    letter-spacing: -0.2px;
+  }
+  .card-sub { font-size: 11px; color: var(--slate); margin-bottom: 18px; }
+  .chart-wrap { position: relative; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--slate); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* BAR BREAKDOWN */
+  .bar-list { display: flex; flex-direction: column; gap: 12px; }
+  .bar-row { }
+  .bar-row-top { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 12px; }
+  .bar-row-label { color: var(--white); font-weight: 500; }
+  .bar-row-val { color: var(--slate); }
+  .bar-bg { background: rgba(255,255,255,0.07); border-radius: 4px; height: 8px; overflow: hidden; }
+  .bar-fill { height: 8px; border-radius: 4px; transition: width .8s ease; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead tr { border-bottom: 1px solid var(--border); }
+  th { text-align: left; padding: 8px 12px; font-size: 10px; color: var(--slate); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+  td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--white); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(0,180,216,0.04); }
+  .pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .pill-ortho { background: rgba(0,180,216,0.15); color: var(--teal); }
+  .pill-awm { background: rgba(244,162,97,0.15); color: var(--gold); }
+  .pill-sports { background: rgba(46,196,182,0.15); color: var(--green); }
+
+  /* INSIGHTS PANEL */
+  .insights { display: flex; flex-direction: column; gap: 12px; }
+  .insight-item {
+    background: rgba(0,180,216,0.06);
+    border: 1px solid rgba(0,180,216,0.12);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .insight-tag { font-size: 10px; color: var(--teal); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+  .insight-text { font-size: 12px; color: var(--white); line-height: 1.6; }
+  .insight-item.warn { background: rgba(231,111,81,0.06); border-color: rgba(231,111,81,0.15); }
+  .insight-item.warn .insight-tag { color: var(--rose); }
+  .insight-item.ok { background: rgba(46,196,182,0.06); border-color: rgba(46,196,182,0.15); }
+  .insight-item.ok .insight-tag { color: var(--green); }
+
+  /* SECTION HEADER */
+  .section-header { margin-bottom: 20px; }
+  .section-header h2 { font-family: var(--font-display); font-size: 22px; font-weight: 800; color: var(--white); }
+  .section-header p { font-size: 13px; color: var(--slate); margin-top: 4px; }
+
+  /* FOOTER NOTE */
+  .data-note {
+    font-size: 11px; color: var(--slate);
+    text-align: center;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* RESPONSIVE */
+  @media(max-width: 900px) {
+    main { padding: 16px; }
+    .kpi-row { grid-template-columns: repeat(2,1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    header { padding: 14px 16px; }
+    .tab-bar { padding: 0 16px; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">S&N</div>
+    <div>
+      <div class="brand-name">Smith & Nephew</div>
+      <div class="brand-sub">SIOP Analytics — Internship Case Study</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="badge live"><span class="dot"></span>2023–2024 Data</span>
+    <span class="badge">FY2024 SIOP</span>
+  </div>
+</header>
+
+<div class="tab-bar">
+  <div class="tab active" onclick="showTab('overview')">Overview</div>
+  <div class="tab" onclick="showTab('franchise')">Franchise Analysis</div>
+  <div class="tab" onclick="showTab('siop')">Forecast vs Actuals</div>
+  <div class="tab" onclick="showTab('segment')">Segment & BU</div>
+  <div class="tab" onclick="showTab('insights')">Key Insights</div>
+</div>
+
+<main>
+
+<!-- ===== OVERVIEW TAB ===== -->
+<div class="section active" id="tab-overview">
+  <div class="section-header">
+    <h2>Executive Overview</h2>
+    <p>Revenue quantity actuals across all franchises, regions and periods — FY2023–FY2024</p>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi-card c1">
+      <div class="kpi-label">Total Actual Revenue Qty</div>
+      <div class="kpi-value">46.4<span>M units</span></div>
+      <div class="kpi-sub">15 periods · 2023 P10 → 2024 P12</div>
+    </div>
+    <div class="kpi-card c2">
+      <div class="kpi-label">Total Revenue Forecast</div>
+      <div class="kpi-value">15.2<span>M units</span></div>
+      <div class="kpi-sub">Forecast horizon: 3 snapshot periods</div>
+    </div>
+    <div class="kpi-card c3">
+      <div class="kpi-label">Active SKUs</div>
+      <div class="kpi-value">514<span>K</span></div>
+      <div class="kpi-sub">Across 3 franchises · 5 business units</div>
+    </div>
+    <div class="kpi-card c4">
+      <div class="kpi-label">Countries in Actuals</div>
+      <div class="kpi-value">26<span></span></div>
+      <div class="kpi-sub">Mapped entities across 7 global regions</div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Actual Revenue Volume by Period</div>
+      <div class="card-sub">Monthly actuals (P10 = fiscal period 10)</div>
+      <div class="chart-wrap"><canvas id="periodChart" height="220"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Franchise Share of Actuals</div>
+      <div class="card-sub">Proportion by revenue quantity</div>
+      <div class="chart-wrap"><canvas id="franchisePie" height="220"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Top Segments by Revenue Quantity</div>
+      <div class="card-sub">Cumulative across all periods</div>
+      <div class="bar-list" id="segmentBars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Business Unit Breakdown</div>
+      <div class="card-sub">Revenue quantity by BU</div>
+      <div class="bar-list" id="buBars"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== FRANCHISE TAB ===== -->
+<div class="section" id="tab-franchise">
+  <div class="section-header">
+    <h2>Franchise Performance</h2>
+    <p>AWM · ORTHO · SPORTS & ENT — period-by-period revenue quantity trend</p>
+  </div>
+  <div class="kpi-row">
+    <div class="kpi-card c1">
+      <div class="kpi-label">AWM Actual Revenue Qty</div>
+      <div class="kpi-value">36.3<span>M</span></div>
+      <div class="kpi-sub">78.2% of total portfolio</div>
+    </div>
+    <div class="kpi-card c2">
+      <div class="kpi-label">ORTHO Actual Revenue Qty</div>
+      <div class="kpi-value">6.1<span>M</span></div>
+      <div class="kpi-sub">13.2% of total portfolio</div>
+    </div>
+    <div class="kpi-card c3">
+      <div class="kpi-label">SPORTS & ENT Actual Revenue Qty</div>
+      <div class="kpi-value">4.0<span>M</span></div>
+      <div class="kpi-sub">8.6% of total portfolio</div>
+    </div>
+    <div class="kpi-card c4">
+      <div class="kpi-label">Peak Period</div>
+      <div class="kpi-value">2023<span> P10</span></div>
+      <div class="kpi-sub">6.1M total revenue units</div>
+    </div>
+  </div>
+  <div class="grid-full card">
+    <div class="card-title">Franchise Revenue Trend — All Periods</div>
+    <div class="card-sub">Stacked area by franchise per fiscal period</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#00b4d8"></div>AWM</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f4a261"></div>ORTHO</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#2ec4b6"></div>SPORTS & ENT</div>
+    </div>
+    <div class="chart-wrap"><canvas id="franchiseTrendChart" height="260"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Forecast by Region × Franchise</div>
+      <div class="card-sub">Masked region codes (data governance)</div>
+      <div class="chart-wrap"><canvas id="regionFranchiseChart" height="260"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Period-Level Actuals Table</div>
+      <div class="card-sub">All three franchises per fiscal period</div>
+      <div style="overflow-x:auto">
+        <table id="franchiseTable"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SIOP FORECAST TAB ===== -->
+<div class="section" id="tab-siop">
+  <div class="section-header">
+    <h2>Forecast vs Actuals</h2>
+    <p>SIOP snapshot comparison — forecast accuracy at period level</p>
+  </div>
+  <div class="kpi-row">
+    <div class="kpi-card c1">
+      <div class="kpi-label">Forecast Snapshots</div>
+      <div class="kpi-value">3<span> periods</span></div>
+      <div class="kpi-sub">AsOf: 2023 P10, P11, P12</div>
+    </div>
+    <div class="kpi-card c2">
+      <div class="kpi-label">Avg Forecast / Period</div>
+      <div class="kpi-value">5.06<span>M</span></div>
+      <div class="kpi-sub">Per snapshot period</div>
+    </div>
+    <div class="kpi-card c3">
+      <div class="kpi-label">Avg Actual (2023 P10–P12)</div>
+      <div class="kpi-value">5.29<span>M</span></div>
+      <div class="kpi-sub">Vs. forecast baseline</div>
+    </div>
+    <div class="kpi-card c4">
+      <div class="kpi-label">Forecast Bias Direction</div>
+      <div class="kpi-value" style="color:var(--rose)">Under</div>
+      <div class="kpi-sub">Actuals exceed forecast in overlap periods</div>
+    </div>
+  </div>
+  <div class="grid-full card">
+    <div class="card-title">Actual Revenue Volume — Full Timeline</div>
+    <div class="card-sub">2023 P10 through 2024 P12 — fiscal year transition visible</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#00b4d8"></div>Actual Revenue Qty</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f4a261"></div>Forecast (AsOf snapshot, where available)</div>
+    </div>
+    <div class="chart-wrap"><canvas id="fcActChart" height="260"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Forecast Accuracy Note</div>
+      <div class="card-sub">Overlap period analysis</div>
+      <div class="insights">
+        <div class="insight-item warn">
+          <div class="insight-tag">⚠ Forecast Gap</div>
+          <div class="insight-text">Forecast data is only available for 3 AsOf periods (2023 P10–P12), while actuals span 15 periods. Direct full-year MAPE cannot be calculated without additional forecast snapshots.</div>
+        </div>
+        <div class="insight-item">
+          <div class="insight-tag">ℹ Period Offset</div>
+          <div class="insight-text">The forecast file uses <strong>PeriodOffset</strong> (0–12+) indicating how far ahead the forecast was made. Offset=0 means same-period forecast. Future-period forecasts have higher offsets and typically greater error.</div>
+        </div>
+        <div class="insight-item warn">
+          <div class="insight-tag">⚠ Volume Gap</div>
+          <div class="insight-text">In the 3 overlapping periods, actuals (~15.9M units) significantly exceed forecasts (~15.2M total across all horizons), suggesting a consistent under-forecasting bias.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Revenue Actuals — Annual Comparison</div>
+      <div class="card-sub">2023 (partial) vs 2024 by period</div>
+      <div class="chart-wrap"><canvas id="yrCompChart" height="260"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SEGMENT & BU TAB ===== -->
+<div class="section" id="tab-segment">
+  <div class="section-header">
+    <h2>Segment & Business Unit</h2>
+    <p>Product hierarchy breakdown — revenue by SEGMENT, BU, and time trend</p>
+  </div>
+  <div class="kpi-row">
+    <div class="kpi-card c1">
+      <div class="kpi-label">Top Segment (AWC)</div>
+      <div class="kpi-value">35.6<span>M</span></div>
+      <div class="kpi-sub">76.8% of total actual revenue qty</div>
+    </div>
+    <div class="kpi-card c2">
+      <div class="kpi-label">TRAUMA Segment</div>
+      <div class="kpi-value">2.65<span>M</span></div>
+      <div class="kpi-sub">#2 segment — ORTHO franchise</div>
+    </div>
+    <div class="kpi-card c3">
+      <div class="kpi-label">KNEES Segment</div>
+      <div class="kpi-value">2.61<span>M</span></div>
+      <div class="kpi-sub">#3 segment — RECON business unit</div>
+    </div>
+    <div class="kpi-card c4">
+      <div class="kpi-label">Active Segments</div>
+      <div class="kpi-value">10<span></span></div>
+      <div class="kpi-sub">Across 3 franchises, 5 BUs</div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Segment Revenue Distribution</div>
+      <div class="card-sub">Total actual quantity by product segment</div>
+      <div class="chart-wrap"><canvas id="segmentChart" height="280"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Business Unit Revenue Trend</div>
+      <div class="card-sub">Per BU across all periods</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#00b4d8"></div>AWM</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f4a261"></div>RECON</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2ec4b6"></div>SPORTS</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e76f51"></div>TRAUMA</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#a8dadc"></div>ENT</div>
+      </div>
+      <div class="chart-wrap"><canvas id="buTrendChart" height="280"></canvas></div>
+    </div>
+  </div>
+  <div class="grid-full card">
+    <div class="card-title">Segment × Period Revenue Table</div>
+    <div class="card-sub">Revenue quantity by segment (cumulative overview)</div>
+    <div style="overflow-x:auto">
+      <table id="segmentTable"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== INSIGHTS TAB ===== -->
+<div class="section" id="tab-insights">
+  <div class="section-header">
+    <h2>Analytical Insights</h2>
+    <p>Key findings from SIOP Case Study 2 data — for internship evaluation</p>
+  </div>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title" style="color:var(--teal);margin-bottom:12px">📊 Data Structure Summary</div>
+        <div class="insights">
+          <div class="insight-item ok">
+            <div class="insight-tag">✅ Forecast File</div>
+            <div class="insight-text">246,477 rows · 15 columns. Covers Item × Country × AsOfPeriod × Period combinations. PeriodOffset (0–12+) enables forecast accuracy tiering.</div>
+          </div>
+          <div class="insight-item ok">
+            <div class="insight-tag">✅ Actuals File</div>
+            <div class="insight-text">500,000 rows · 6 columns. Revenue, Non-Revenue, and CAPEX quantities per SKU per country per period. Rich for demand signal analysis.</div>
+          </div>
+          <div class="insight-item ok">
+            <div class="insight-tag">✅ Product Hierarchy</div>
+            <div class="insight-text">514,020 rows mapping SKU → FRANCHISE → BUSINESS_UNIT → SEGMENT → sub-levels. Enables multi-level roll-up reporting.</div>
+          </div>
+          <div class="insight-item ok">
+            <div class="insight-tag">✅ Entity Mapping</div>
+            <div class="insight-text">40 entities mapped to Country → 2024 Region → Cluster. Supports global/regional/cluster performance cuts.</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:var(--gold);margin-bottom:12px">⚠ Data Quality Flags</div>
+        <div class="insights">
+          <div class="insight-item warn">
+            <div class="insight-tag">⚠ Masked Country Codes</div>
+            <div class="insight-text">Country and Region codes in both forecast and actuals are anonymised (A, B, CX, DX, etc.). A region/entity key would enable geographic revenue analysis.</div>
+          </div>
+          <div class="insight-item warn">
+            <div class="insight-tag">⚠ Limited Forecast Coverage</div>
+            <div class="insight-text">Only 3 AsOf snapshot periods exist in the forecast file. A complete SIOP accuracy study requires 12+ months of overlapping forecast vs actuals.</div>
+          </div>
+          <div class="insight-item warn">
+            <div class="insight-tag">⚠ SKU Join Rate</div>
+            <div class="insight-text">Some SKUs in actuals do not join to the product hierarchy. These unmatched records appear as null FRANCHISE/BU — recommend a deduplication pass.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title" style="color:var(--green);margin-bottom:12px">💡 Business Observations</div>
+        <div class="insights">
+          <div class="insight-item ok">
+            <div class="insight-tag">Franchise Concentration</div>
+            <div class="insight-text">AWM drives 78% of revenue units (AWC segment alone = 35.6M of 46.4M total), making it the primary demand signal driver for SIOP planning. ORTHO and Sports & ENT are significantly smaller but strategically important.</div>
+          </div>
+          <div class="insight-item ok">
+            <div class="insight-tag">Seasonality Signal</div>
+            <div class="insight-text">Revenue peaks in 2023 P10 (6.1M), dips in early 2024 (P01–P04 range: 2.5–3.2M), then partially recovers in P05–P07. This U-shaped intra-year pattern is typical of medical device markets (elective procedure cycles).</div>
+          </div>
+          <div class="insight-item">
+            <div class="insight-tag">Forecast Bias</div>
+            <div class="insight-text">Forecast quantities appear systematically lower than actuals in comparable periods — suggesting the SIOP process may benefit from a bias correction or statistical baseline adjustment (e.g., Winters' exponential smoothing).</div>
+          </div>
+          <div class="insight-item">
+            <div class="insight-tag">Recommended Next Steps</div>
+            <div class="insight-text">1) Expand forecast snapshot coverage to all 15 periods. 2) Compute MAPE/BIAS by franchise and by PeriodOffset. 3) Segment-level demand forecasting for AWC vs TRAUMA vs KNEES. 4) Link entity codes to actual country names for regional drilldown.</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:var(--rose);margin-bottom:12px">📐 Methodology Notes</div>
+        <div class="insights">
+          <div class="insight-item">
+            <div class="insight-tag">Join Strategy</div>
+            <div class="insight-text">Actuals and Forecast joined to Product Hierarchy via <code style="color:var(--teal);font-size:11px">Item → SKU</code>. Some items use numeric IDs, others use alphanumeric codes (e.g. <code style="color:var(--teal);font-size:11px">I0138.0926</code>) — a unified SKU normalisation is recommended.</div>
+          </div>
+          <div class="insight-item">
+            <div class="insight-tag">Calendar Alignment</div>
+            <div class="insight-text">Smith & Nephew uses a fiscal calendar with 12 named periods per year (P01–P12), not calendar months. The Calendar_Tbl maps fiscal periods to actual dates — enabling YTD, rolling 12-month, and quarter-level analysis.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<div class="data-note" style="margin: 0 36px 24px;">
+  Smith & Nephew Analytics Internship — Case Study 2: SIOP Reporting · Data: FY2023–FY2024 · 
+  Sources: SIOP_Reporting.xlsb, Product_Hierarchy.xlsb, Entity_Mapping.xlsx, Calendar_Tbl.xlsx
+</div>
+
+<script>
+// ═══════════════════════════════ DATA ═══════════════════════════════
+const actByPeriod = [{"period":"2023 P10","actual":6135281.1},{"period":"2023 P11","actual":4838933.98},{"period":"2023 P12","actual":4885870.42},{"period":"2024 P01","actual":3217707.16},{"period":"2024 P02","actual":2686954.44},{"period":"2024 P03","actual":2828954.1},{"period":"2024 P04","actual":2472433.6},{"period":"2024 P05","actual":4142199.54},{"period":"2024 P06","actual":3335605.6},{"period":"2024 P07","actual":3467574.44},{"period":"2024 P08","actual":2303168.38},{"period":"2024 P09","actual":1319847.22},{"period":"2024 P10","actual":1956229.24},{"period":"2024 P11","actual":1854338.16},{"period":"2024 P12","actual":966063.14}];
+
+const franchisePeriod = [{"period":"2023 P10","franchise":"AWM","actual":5141515.96},{"period":"2023 P10","franchise":"ORTHO","actual":548230.66},{"period":"2023 P10","franchise":"SPORTS & ENT","actual":445534.48},{"period":"2023 P11","franchise":"AWM","actual":3939017.9},{"period":"2023 P11","franchise":"ORTHO","actual":425788.0},{"period":"2023 P11","franchise":"SPORTS & ENT","actual":474126.08},{"period":"2023 P12","franchise":"AWM","actual":4220239.64},{"period":"2023 P12","franchise":"ORTHO","actual":375584.3},{"period":"2023 P12","franchise":"SPORTS & ENT","actual":290022.48},{"period":"2024 P01","franchise":"AWM","actual":2490612.22},{"period":"2024 P01","franchise":"ORTHO","actual":416505.6},{"period":"2024 P01","franchise":"SPORTS & ENT","actual":310587.34},{"period":"2024 P02","franchise":"AWM","actual":2018557.56},{"period":"2024 P02","franchise":"ORTHO","actual":329575.2},{"period":"2024 P02","franchise":"SPORTS & ENT","actual":338821.68},{"period":"2024 P03","franchise":"AWM","actual":2141432.98},{"period":"2024 P03","franchise":"ORTHO","actual":352504.4},{"period":"2024 P03","franchise":"SPORTS & ENT","actual":335010.72},{"period":"2024 P04","franchise":"AWM","actual":1769006.82},{"period":"2024 P04","franchise":"ORTHO","actual":318026.78},{"period":"2024 P04","franchise":"SPORTS & ENT","actual":385392.0},{"period":"2024 P05","franchise":"AWM","actual":1714640.3},{"period":"2024 P05","franchise":"ORTHO","actual":2143580.0},{"period":"2024 P05","franchise":"SPORTS & ENT","actual":274585.24},{"period":"2024 P06","franchise":"AWM","actual":2787943.72},{"period":"2024 P06","franchise":"ORTHO","actual":286048.0},{"period":"2024 P06","franchise":"SPORTS & ENT","actual":261605.88},{"period":"2024 P07","franchise":"AWM","actual":3067466.62},{"period":"2024 P07","franchise":"ORTHO","actual":221168.0},{"period":"2024 P07","franchise":"SPORTS & ENT","actual":178933.82},{"period":"2024 P08","franchise":"AWM","actual":2151625.82},{"period":"2024 P08","franchise":"ORTHO","actual":22104.0},{"period":"2024 P08","franchise":"SPORTS & ENT","actual":129438.56},{"period":"2024 P09","franchise":"AWM","actual":1243048.52},{"period":"2024 P09","franchise":"ORTHO","actual":17352.0},{"period":"2024 P09","franchise":"SPORTS & ENT","actual":59446.7},{"period":"2024 P10","franchise":"AWM","actual":1862803.58},{"period":"2024 P10","franchise":"ORTHO","actual":32520.0},{"period":"2024 P10","franchise":"SPORTS & ENT","actual":60905.66},{"period":"2024 P11","franchise":"AWM","actual":1681218.62},{"period":"2024 P11","franchise":"ORTHO","actual":100696.0},{"period":"2024 P11","franchise":"SPORTS & ENT","actual":72423.54},{"period":"2024 P12","franchise":"AWM","actual":850643.38},{"period":"2024 P12","franchise":"ORTHO","actual":70400.0},{"period":"2024 P12","franchise":"SPORTS & ENT","actual":44975.76}];
+
+const segmentAct = [{"segment":"AWC","qty":35626053.66},{"segment":"TRAUMA","qty":2647682.0},{"segment":"KNEES","qty":2611729.0},{"segment":"JOINT REPAIR","qty":2364537.76},{"segment":"AET","qty":1131659.48},{"segment":"HIPS","qty":696905.94},{"segment":"AWD","qty":625042.0},{"segment":"ENT","qty":515100.08},{"segment":"Other Reconstruction","qty":180263.0},{"segment":"AWB","qty":2677.6}];
+
+const buPeriod = [{"period":"2023 P10","bu":"AWM","actual":5141515.96},{"period":"2023 P10","bu":"ENT","actual":72272.0},{"period":"2023 P10","bu":"RECON","actual":446998.66},{"period":"2023 P10","bu":"SPORTS","actual":373262.48},{"period":"2023 P10","bu":"TRAUMA","actual":101232.0},{"period":"2023 P11","bu":"AWM","actual":3939017.9},{"period":"2023 P11","bu":"ENT","actual":30354.0},{"period":"2023 P11","bu":"RECON","actual":334280.0},{"period":"2023 P11","bu":"SPORTS","actual":443772.08},{"period":"2023 P11","bu":"TRAUMA","actual":91508.0},{"period":"2023 P12","bu":"AWM","actual":4220239.64},{"period":"2023 P12","bu":"ENT","actual":17912.0},{"period":"2023 P12","bu":"RECON","actual":301822.3},{"period":"2023 P12","bu":"SPORTS","actual":272110.48},{"period":"2023 P12","bu":"TRAUMA","actual":73762.0},{"period":"2024 P01","bu":"AWM","actual":2490612.22},{"period":"2024 P01","bu":"ENT","actual":59320.0},{"period":"2024 P01","bu":"RECON","actual":317329.6},{"period":"2024 P01","bu":"SPORTS","actual":251267.34},{"period":"2024 P01","bu":"TRAUMA","actual":99176.0},{"period":"2024 P02","bu":"AWM","actual":2018557.56},{"period":"2024 P02","bu":"ENT","actual":37906.0},{"period":"2024 P02","bu":"RECON","actual":250593.2},{"period":"2024 P02","bu":"SPORTS","actual":300915.68},{"period":"2024 P02","bu":"TRAUMA","actual":78982.0},{"period":"2024 P03","bu":"AWM","actual":2141432.98},{"period":"2024 P03","bu":"ENT","actual":59854.0},{"period":"2024 P03","bu":"RECON","actual":296694.4},{"period":"2024 P03","bu":"SPORTS","actual":275156.72},{"period":"2024 P03","bu":"TRAUMA","actual":55810.0},{"period":"2024 P04","bu":"AWM","actual":1769006.82},{"period":"2024 P04","bu":"ENT","actual":73154.0},{"period":"2024 P04","bu":"RECON","actual":242200.78},{"period":"2024 P04","bu":"SPORTS","actual":312238.0},{"period":"2024 P04","bu":"TRAUMA","actual":75834.0},{"period":"2024 P05","bu":"AWM","actual":1714640.3},{"period":"2024 P05","bu":"ENT","actual":62938.0},{"period":"2024 P05","bu":"RECON","actual":2077754.0},{"period":"2024 P05","bu":"SPORTS","actual":211647.24},{"period":"2024 P05","bu":"TRAUMA","actual":65826.0},{"period":"2024 P06","bu":"AWM","actual":2787943.72},{"period":"2024 P06","bu":"ENT","actual":50568.0},{"period":"2024 P06","bu":"RECON","actual":222344.0},{"period":"2024 P06","bu":"SPORTS","actual":211037.88},{"period":"2024 P06","bu":"TRAUMA","actual":63712.0},{"period":"2024 P07","bu":"AWM","actual":3067466.62},{"period":"2024 P07","bu":"ENT","actual":27572.0},{"period":"2024 P07","bu":"RECON","actual":181144.0},{"period":"2024 P07","bu":"SPORTS","actual":151361.82},{"period":"2024 P07","bu":"TRAUMA","actual":40030.0},{"period":"2024 P08","bu":"AWM","actual":2151625.82},{"period":"2024 P08","bu":"ENT","actual":23882.0},{"period":"2024 P08","bu":"RECON","actual":0.0},{"period":"2024 P08","bu":"SPORTS","actual":107016.56},{"period":"2024 P08","bu":"TRAUMA","actual":22104.0},{"period":"2024 P09","bu":"AWM","actual":1243048.52},{"period":"2024 P09","bu":"ENT","actual":11284.0},{"period":"2024 P09","bu":"RECON","actual":6068.0},{"period":"2024 P09","bu":"SPORTS","actual":48162.7},{"period":"2024 P09","bu":"TRAUMA","actual":11284.0}];
+
+const regionFranchise = [{"region":"AX","franchise":"AWM","forecast":57310.23},{"region":"AX","franchise":"ORTHO","forecast":707584.6},{"region":"AX","franchise":"SPORTS & ENT","forecast":418881.56},{"region":"AY","franchise":"AWM","forecast":34171.2},{"region":"AY","franchise":"ORTHO","forecast":87405.82},{"region":"AY","franchise":"SPORTS & ENT","forecast":20133.84},{"region":"AZ","franchise":"ORTHO","forecast":11335.8},{"region":"AZ","franchise":"SPORTS & ENT","forecast":4933.99},{"region":"BX","franchise":"AWM","forecast":144538.66},{"region":"BX","franchise":"ORTHO","forecast":2502687.2},{"region":"BX","franchise":"SPORTS & ENT","forecast":473747.88},{"region":"BY","franchise":"AWM","forecast":73409.79},{"region":"BY","franchise":"ORTHO","forecast":362633.27},{"region":"BY","franchise":"SPORTS & ENT","forecast":19941.28},{"region":"BZ","franchise":"AWM","forecast":15159.49},{"region":"BZ","franchise":"ORTHO","forecast":52124.35},{"region":"BZ","franchise":"SPORTS & ENT","forecast":11187.08},{"region":"CX","franchise":"AWM","forecast":428766.99},{"region":"CX","franchise":"ORTHO","forecast":2213159.87},{"region":"CX","franchise":"SPORTS & ENT","forecast":707537.63},{"region":"CY","franchise":"AWM","forecast":104045.42},{"region":"CY","franchise":"ORTHO","forecast":938170.17},{"region":"CY","franchise":"SPORTS & ENT","forecast":96291.49},{"region":"CZ","franchise":"AWM","forecast":9439.83},{"region":"CZ","franchise":"ORTHO","forecast":449478.33},{"region":"CZ","franchise":"SPORTS & ENT","forecast":20759.2},{"region":"DX","franchise":"AWM","forecast":249839.95},{"region":"DX","franchise":"ORTHO","forecast":135570.82},{"region":"DX","franchise":"SPORTS & ENT","forecast":545348.45},{"region":"DY","franchise":"AWM","forecast":268807.82},{"region":"DY","franchise":"ORTHO","forecast":485188.03},{"region":"DY","franchise":"SPORTS & ENT","forecast":580625.86},{"region":"DZ","franchise":"AWM","forecast":58201.51},{"region":"DZ","franchise":"ORTHO","forecast":2045278.01},{"region":"DZ","franchise":"SPORTS & ENT","forecast":815640.08}];
+
+const asofForecast = [{"AsOfPeriod":"2023 P10","forecast":4860690.68},{"AsOfPeriod":"2023 P11","forecast":5886974.37},{"AsOfPeriod":"2023 P12","forecast":4424292.06}];
+
+// ═══════════════════════════════ UTILS ═══════════════════════════════
+function fmt(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return n.toFixed(0);
+}
+const periods = actByPeriod.map(d => d.period);
+const COLORS = {
+  teal: '#00b4d8', gold: '#f4a261', green: '#2ec4b6',
+  rose: '#e76f51', blue: '#a8dadc', purple: '#9b72cf',
+  slate: '#8892a4'
+};
+
+const chartDefaults = {
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#0a1628', borderColor: '#00b4d8', borderWidth: 1,
+    titleColor: '#f0f4f8', bodyColor: '#8892a4',
+    callbacks: { label: ctx => ' ' + fmt(ctx.parsed.y ?? ctx.parsed) }
+  }},
+  scales: {
+    x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8892a4', font: { size: 10 } } },
+    y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8892a4', font: { size: 10 }, callback: v => fmt(v) } }
+  }
+};
+
+// ═══════════════════════════════ CHARTS ═══════════════════════════════
+function buildCharts() {
+
+  // 1. Period chart (overview)
+  new Chart(document.getElementById('periodChart'), {
+    type: 'bar',
+    data: {
+      labels: periods,
+      datasets: [{
+        data: actByPeriod.map(d => d.actual),
+        backgroundColor: periods.map(p => p.startsWith('2023') ? 'rgba(0,180,216,0.5)' : 'rgba(0,180,216,0.75)'),
+        borderColor: COLORS.teal, borderWidth: 1, borderRadius: 4
+      }]
+    },
+    options: { ...chartDefaults, responsive: true }
+  });
+
+  // 2. Franchise Pie
+  new Chart(document.getElementById('franchisePie'), {
+    type: 'doughnut',
+    data: {
+      labels: ['AWM', 'ORTHO', 'SPORTS & ENT'],
+      datasets: [{ data: [36253773, 6136579, 4011297],
+        backgroundColor: [COLORS.teal, COLORS.gold, COLORS.green],
+        borderWidth: 2, borderColor: '#112240' }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, position: 'bottom', labels: { color: '#8892a4', font: { size: 11 }, padding: 14 } },
+        tooltip: { callbacks: { label: ctx => ' ' + fmt(ctx.parsed) + ' units' } }
+      }
+    }
+  });
+
+  // 3. Segment bars (overview)
+  const maxSeg = segmentAct[0].qty;
+  const segColors = [COLORS.teal, COLORS.gold, COLORS.green, COLORS.rose, COLORS.blue, '#a8dadc', '#c9a96e', '#e9c46a', '#f7c59f', '#e0aaff'];
+  document.getElementById('segmentBars').innerHTML = segmentAct.map((s,i) => `
+    <div class="bar-row">
+      <div class="bar-row-top"><span class="bar-row-label">${s.segment}</span><span class="bar-row-val">${fmt(s.qty)}</span></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${(s.qty/maxSeg*100).toFixed(1)}%;background:${segColors[i]}"></div></div>
+    </div>`).join('');
+
+  // 4. BU bars (overview)
+  const buTotals = {};
+  buPeriod.forEach(d => { buTotals[d.bu] = (buTotals[d.bu]||0) + d.actual; });
+  const buEntries = Object.entries(buTotals).sort((a,b)=>b[1]-a[1]);
+  const maxBU = buEntries[0][1];
+  const buColors = [COLORS.teal, COLORS.gold, COLORS.green, COLORS.rose, COLORS.blue];
+  document.getElementById('buBars').innerHTML = buEntries.map(([bu,qty],i) => `
+    <div class="bar-row">
+      <div class="bar-row-top"><span class="bar-row-label">${bu}</span><span class="bar-row-val">${fmt(qty)}</span></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${(qty/maxBU*100).toFixed(1)}%;background:${buColors[i]}"></div></div>
+    </div>`).join('');
+
+  // 5. Franchise trend (stacked bar)
+  const awm = periods.map(p => { const r = franchisePeriod.find(d=>d.period===p&&d.franchise==='AWM'); return r?r.actual:0; });
+  const ortho = periods.map(p => { const r = franchisePeriod.find(d=>d.period===p&&d.franchise==='ORTHO'); return r?r.actual:0; });
+  const sports = periods.map(p => { const r = franchisePeriod.find(d=>d.period===p&&d.franchise==='SPORTS & ENT'); return r?r.actual:0; });
+
+  new Chart(document.getElementById('franchiseTrendChart'), {
+    type: 'bar',
+    data: {
+      labels: periods,
+      datasets: [
+        { label: 'AWM', data: awm, backgroundColor: 'rgba(0,180,216,0.75)', borderRadius: 3 },
+        { label: 'ORTHO', data: ortho, backgroundColor: 'rgba(244,162,97,0.75)', borderRadius: 3 },
+        { label: 'SPORTS & ENT', data: sports, backgroundColor: 'rgba(46,196,182,0.75)', borderRadius: 3 }
+      ]
+    },
+    options: { ...chartDefaults, responsive: true, scales: { ...chartDefaults.scales, x: {...chartDefaults.scales.x}, y: {...chartDefaults.scales.y, stacked: true} }, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // 6. Region × Franchise (grouped bar) — top 6 regions
+  const topRegions = ['CX','BX','DZ','DY','AX','CY'];
+  const rfData = {awm: [], ortho: [], sports: []};
+  topRegions.forEach(r => {
+    const awmR = regionFranchise.find(d=>d.region===r&&d.franchise==='AWM'); rfData.awm.push(awmR?awmR.forecast:0);
+    const orthoR = regionFranchise.find(d=>d.region===r&&d.franchise==='ORTHO'); rfData.ortho.push(orthoR?orthoR.forecast:0);
+    const sportsR = regionFranchise.find(d=>d.region===r&&d.franchise==='SPORTS & ENT'); rfData.sports.push(sportsR?sportsR.forecast:0);
+  });
+  new Chart(document.getElementById('regionFranchiseChart'), {
+    type: 'bar',
+    data: {
+      labels: topRegions,
+      datasets: [
+        { label: 'AWM', data: rfData.awm, backgroundColor: 'rgba(0,180,216,0.7)', borderRadius:3 },
+        { label: 'ORTHO', data: rfData.ortho, backgroundColor: 'rgba(244,162,97,0.7)', borderRadius:3 },
+        { label: 'SPORTS & ENT', data: rfData.sports, backgroundColor: 'rgba(46,196,182,0.7)', borderRadius:3 }
+      ]
+    },
+    options: { ...chartDefaults, responsive: true, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // 7. Franchise table
+  const ftable = document.getElementById('franchiseTable');
+  ftable.innerHTML = `<thead><tr><th>Period</th><th>AWM</th><th>ORTHO</th><th>SPORTS & ENT</th><th>Total</th></tr></thead>`;
+  const tbody = document.createElement('tbody');
+  periods.forEach(p => {
+    const a = franchisePeriod.find(d=>d.period===p&&d.franchise==='AWM')?.actual||0;
+    const o = franchisePeriod.find(d=>d.period===p&&d.franchise==='ORTHO')?.actual||0;
+    const s = franchisePeriod.find(d=>d.period===p&&d.franchise==='SPORTS & ENT')?.actual||0;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${p}</td><td><span class="pill pill-awm">${fmt(a)}</span></td><td><span class="pill pill-ortho">${fmt(o)}</span></td><td><span class="pill pill-sports">${fmt(s)}</span></td><td style="color:var(--teal);font-weight:600">${fmt(a+o+s)}</td>`;
+    tbody.appendChild(tr);
+  });
+  ftable.appendChild(tbody);
+
+  // 8. Forecast vs Actual chart
+  const fcMap = {};
+  asofForecast.forEach(d => fcMap[d.AsOfPeriod] = d.forecast);
+  new Chart(document.getElementById('fcActChart'), {
+    type: 'line',
+    data: {
+      labels: periods,
+      datasets: [
+        { label: 'Actual', data: actByPeriod.map(d=>d.actual),
+          borderColor: COLORS.teal, backgroundColor: 'rgba(0,180,216,0.08)',
+          fill: true, tension: 0.35, pointRadius: 4, pointBackgroundColor: COLORS.teal },
+        { label: 'Forecast (AsOf)', data: periods.map(p=>fcMap[p]||null),
+          borderColor: COLORS.gold, backgroundColor: 'rgba(244,162,97,0.08)',
+          fill: true, tension: 0.35, pointRadius: 6, pointBackgroundColor: COLORS.gold,
+          borderDash: [5,4], spanGaps: false }
+      ]
+    },
+    options: { ...chartDefaults, responsive: true, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // 9. Year comparison
+  const p23 = actByPeriod.filter(d=>d.period.startsWith('2023'));
+  const p24 = actByPeriod.filter(d=>d.period.startsWith('2024'));
+  new Chart(document.getElementById('yrCompChart'), {
+    type: 'line',
+    data: {
+      labels: ['P10','P11','P12'],
+      datasets: [
+        { label: '2023', data: p23.map(d=>d.actual), borderColor: COLORS.gold, tension: 0.4, pointRadius: 5, pointBackgroundColor: COLORS.gold },
+        { label: '2024', data: p24.slice(0,3).map(d=>d.actual), borderColor: COLORS.teal, tension: 0.4, pointRadius: 5, pointBackgroundColor: COLORS.teal }
+      ]
+    },
+    options: { ...chartDefaults, responsive: true, plugins: { ...chartDefaults.plugins, legend: { display: true, position:'bottom', labels:{color:'#8892a4',font:{size:11}} } } }
+  });
+
+  // 10. Segment donut
+  new Chart(document.getElementById('segmentChart'), {
+    type: 'doughnut',
+    data: {
+      labels: segmentAct.map(d=>d.segment),
+      datasets: [{ data: segmentAct.map(d=>d.qty),
+        backgroundColor: [COLORS.teal,'#f4a261','#2ec4b6','#e76f51','#a8dadc','#9b72cf','#c9a96e','#e9c46a','#f7c59f','#e0aaff'],
+        borderWidth: 2, borderColor:'#112240' }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, position:'right', labels:{ color:'#8892a4', font:{size:10}, padding:8 } },
+        tooltip: { callbacks:{ label: ctx => ' '+fmt(ctx.parsed)+' units' } }
+      }
+    }
+  });
+
+  // 11. BU trend line
+  const buList = ['AWM','RECON','SPORTS','TRAUMA','ENT'];
+  const buColors2 = [COLORS.teal, COLORS.gold, COLORS.green, COLORS.rose, COLORS.blue];
+  const uniquePeriods = [...new Set(buPeriod.map(d=>d.period))];
+  new Chart(document.getElementById('buTrendChart'), {
+    type: 'line',
+    data: {
+      labels: uniquePeriods,
+      datasets: buList.map((bu,i) => ({
+        label: bu,
+        data: uniquePeriods.map(p => { const r = buPeriod.find(d=>d.period===p&&d.bu===bu); return r?r.actual:null; }),
+        borderColor: buColors2[i], backgroundColor: buColors2[i]+'20',
+        tension: 0.35, pointRadius: 3, pointBackgroundColor: buColors2[i], spanGaps: true
+      }))
+    },
+    options: { ...chartDefaults, responsive: true, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // 12. Segment table
+  const stab = document.getElementById('segmentTable');
+  stab.innerHTML = `<thead><tr><th>#</th><th>Segment</th><th>Revenue Qty</th><th>Share</th></tr></thead>`;
+  const stbody = document.createElement('tbody');
+  const totalQty = segmentAct.reduce((s,d)=>s+d.qty,0);
+  segmentAct.forEach((s,i) => {
+    const pct = (s.qty/totalQty*100).toFixed(1);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="color:var(--slate)">${i+1}</td><td>${s.segment}</td><td style="color:var(--teal);font-weight:600">${fmt(s.qty)}</td><td>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="width:80px;height:6px;background:rgba(255,255,255,0.07);border-radius:4px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:var(--teal);border-radius:4px"></div>
+        </div>
+        <span style="color:var(--slate);font-size:11px">${pct}%</span>
+      </div>
+    </td>`;
+    stbody.appendChild(tr);
+  });
+  stab.appendChild(stbody);
+}
+
+// ═══════════════════════════════ TAB LOGIC ═══════════════════════════════
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// Init
+buildCharts();
+</script>
+</body>
+</html>
